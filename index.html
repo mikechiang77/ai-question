@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI问卷访谈助手</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .app-container {
+            max-width: 375px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .content {
+            padding: 30px 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+            margin-bottom: 0;
+        }
+
+        label {
+            display: block;
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #4facfe;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.1);
+        }
+
+        .template-section {
+            margin: 25px 0;
+        }
+
+        .template-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+
+        .history-section {
+            margin: 25px 0;
+        }
+
+        .history-list {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid #e1e5e9;
+        }
+
+        .history-item {
+            padding: 12px 0;
+            border-bottom: 1px solid #e1e5e9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .history-date {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+
+        .history-title {
+            font-size: 14px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .open-btn {
+            background: #4facfe;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .open-btn:hover {
+            background: #3d8bfe;
+            transform: translateY(-1px);
+        }
+
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .btn {
+            padding: 16px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            text-decoration: none;
+            display: block;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #333;
+            border: 2px solid #e1e5e9;
+        }
+
+        .btn-secondary:hover {
+            background: #e9ecef;
+            border-color: #4facfe;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-online {
+            background: #28a745;
+        }
+
+        .status-offline {
+            background: #dc3545;
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+            
+            .app-container {
+                border-radius: 15px;
+            }
+            
+            .header {
+                padding: 25px 15px;
+            }
+            
+            .content {
+                padding: 20px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 头部 -->
+        <div class="header">
+            <h1>AI问卷访谈助手</h1>
+        </div>
+
+        <!-- 内容区域 -->
+        <div class="content">
+            <!-- 患者信息 -->
+            <div class="form-group">
+                <label for="patientName">姓名</label>
+                <input type="text" id="patientName" placeholder="请输入患者姓名">
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="patientAge">年龄</label>
+                    <input type="number" id="patientAge" placeholder="年龄">
+                </div>
+                <div class="form-group">
+                    <label for="patientGender">性别</label>
+                    <select id="patientGender">
+                        <option value="">请选择</option>
+                        <option value="male">男</option>
+                        <option value="female">女</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 问卷模板选择 -->
+            <div class="template-section">
+                <h3>问卷模板</h3>
+                <select id="templateSelect">
+                    <option value="">请选择问卷模板</option>
+                    <option value="health">健康评估问卷</option>
+                    <option value="rehabilitation">康复效果评估</option>
+                    <option value="symptom">症状评估问卷</option>
+                    <option value="medication">用药情况调查</option>
+                    <option value="custom">自定义问卷</option>
+                </select>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="history-section">
+                <h3>历史问卷记录</h3>
+                <div class="history-list" id="historyList">
+                    <!-- 历史记录将通过JavaScript动态生成 -->
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="action-buttons">
+                <button class="btn btn-primary" onclick="startNewInterview()">
+                    🎤 开始新访谈
+                </button>
+                <button class="btn btn-secondary" onclick="uploadRecording()">
+                    📁 上传访谈录音
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 模拟数据库 - 患者信息
+        const patientDatabase = {
+            '张三': {
+                name: '张三',
+                age: 58,
+                gender: 'male',
+                history: [
+                    { id: 'zhang-san-1', date: '2025.10.22', title: '康复效果评估', template: 'rehabilitation' },
+                    { id: 'zhang-san-2', date: '2025.9.15', title: '健康评估', template: 'health' },
+                    { id: 'zhang-san-3', date: '2025.8.10', title: '健康评估', template: 'health' },
+                    { id: 'zhang-san-4', date: '2025.7.5', title: '症状评估', template: 'symptom' }
+                ]
+            },
+            '李四': {
+                name: '李四',
+                age: 45,
+                gender: 'female',
+                history: [
+                    { id: 'li-si-1', date: '2025.10.20', title: '用药情况调查', template: 'medication' },
+                    { id: 'li-si-2', date: '2025.9.12', title: '健康评估', template: 'health' }
+                ]
+            }
+        };
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 检查本地存储的患者信息
+            loadPatientInfo();
+            
+            // 监听表单变化
+            const patientNameInput = document.getElementById('patientName');
+            const templateSelect = document.getElementById('templateSelect');
+            
+            patientNameInput.addEventListener('input', handlePatientNameChange);
+            templateSelect.addEventListener('change', updateHistoryList);
+        });
+
+        // 处理患者姓名变化
+        function handlePatientNameChange() {
+            const patientName = document.getElementById('patientName').value.trim();
+            console.log('输入的患者姓名:', patientName);
+            console.log('数据库中的患者:', Object.keys(patientDatabase));
+            
+            if (patientDatabase[patientName]) {
+                console.log('找到患者数据:', patientDatabase[patientName]);
+                // 自动填充患者信息
+                const patient = patientDatabase[patientName];
+                document.getElementById('patientAge').value = patient.age;
+                document.getElementById('patientGender').value = patient.gender;
+                
+                // 更新历史记录
+                updateHistoryList();
+            } else {
+                console.log('未找到患者数据');
+                // 清空其他信息
+                document.getElementById('patientAge').value = '';
+                document.getElementById('patientGender').value = '';
+                document.getElementById('historyList').innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">暂无历史记录</div>';
+            }
+        }
+
+        // 更新历史记录列表
+        function updateHistoryList() {
+            const patientName = document.getElementById('patientName').value.trim();
+            const selectedTemplate = document.getElementById('templateSelect').value;
+            const historyList = document.getElementById('historyList');
+            
+            if (!patientDatabase[patientName]) {
+                historyList.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">暂无历史记录</div>';
+                return;
+            }
+            
+            let patientHistory = patientDatabase[patientName].history;
+            
+            // 根据选择的模板筛选
+            if (selectedTemplate) {
+                patientHistory = patientHistory.filter(record => record.template === selectedTemplate);
+            }
+            
+            if (patientHistory.length === 0) {
+                historyList.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">暂无相关历史记录</div>';
+                return;
+            }
+            
+            // 生成历史记录HTML
+            let historyHTML = '';
+            patientHistory.forEach(record => {
+                historyHTML += `
+                    <div class="history-item">
+                        <div>
+                            <div class="history-date">${record.date}</div>
+                            <div class="history-title">${record.title}</div>
+                        </div>
+                        <button class="open-btn" onclick="openQuestionnaire('${record.id}')">打开问卷</button>
+                    </div>
+                `;
+            });
+            
+            historyList.innerHTML = historyHTML;
+        }
+
+        // 加载患者信息
+        function loadPatientInfo() {
+            const patientName = localStorage.getItem('patientName');
+            const patientAge = localStorage.getItem('patientAge');
+            const patientGender = localStorage.getItem('patientGender');
+            
+            if (patientName) {
+                document.getElementById('patientName').value = patientName;
+                handlePatientNameChange();
+            }
+            if (patientAge) document.getElementById('patientAge').value = patientAge;
+            if (patientGender) document.getElementById('patientGender').value = patientGender;
+        }
+
+        // 保存患者信息
+        function savePatientInfo() {
+            const patientName = document.getElementById('patientName').value;
+            const patientAge = document.getElementById('patientAge').value;
+            const patientGender = document.getElementById('patientGender').value;
+            
+            localStorage.setItem('patientName', patientName);
+            localStorage.setItem('patientAge', patientAge);
+            localStorage.setItem('patientGender', patientGender);
+        }
+
+        // 开始新访谈
+        function startNewInterview() {
+            const patientName = document.getElementById('patientName').value;
+            const template = document.getElementById('templateSelect').value;
+            
+            if (!patientName) {
+                alert('请先输入患者姓名');
+                return;
+            }
+            
+            if (!template) {
+                alert('请选择问卷模板');
+                return;
+            }
+            
+            // 跳转到访谈页面
+            window.location.href = `interview.html?patient=${encodeURIComponent(patientName)}&template=${template}`;
+        }
+
+        // 上传录音
+        function uploadRecording() {
+            const template = document.getElementById('templateSelect').value;
+            
+            if (!template) {
+                alert('请先选择问卷模板');
+                return;
+            }
+            
+            // 创建文件输入元素
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'audio/*';
+            input.onchange = function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const templateName = getTemplateName(template);
+                    alert(`已选择录音文件: ${file.name}\n问卷模板: ${templateName}`);
+                    // 这里可以处理文件上传逻辑
+                }
+            };
+            input.click();
+        }
+
+        // 打开历史问卷
+        function openQuestionnaire(questionnaireId) {
+            alert(`正在打开问卷: ${questionnaireId}`);
+            // 这里可以跳转到问卷查看页面
+        }
+
+        // 获取模板名称
+        function getTemplateName(template) {
+            const templates = {
+                'health': '健康评估问卷',
+                'rehabilitation': '康复效果评估',
+                'symptom': '症状评估问卷',
+                'medication': '用药情况调查',
+                'custom': '自定义问卷'
+            };
+            return templates[template] || '未知模板';
+        }
+
+        // 添加一些交互效果
+        document.querySelectorAll('.btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                this.style.transform = 'scale(0.95)';
+                setTimeout(() => {
+                    this.style.transform = '';
+                }, 150);
+            });
+        });
+    </script>
+</body>
+</html>

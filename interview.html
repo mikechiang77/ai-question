@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>问卷访谈 - AI问卷访谈助手</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 10px;
+            margin: 0;
+        }
+
+        .app-container {
+            max-width: 375px;
+            width: 100%;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 头部患者信息 */
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .patient-info h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .patient-details {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .back-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .back-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        /* 录音控制区域 - 固定在底部 */
+        .recording-controls {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 20px 15px;
+            border-top: 1px solid #e1e5e9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 375px;
+            z-index: 1000;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+            backdrop-filter: blur(10px);
+        }
+
+        .recording-status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+        }
+
+        .recording-icon {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            animation: pulse 2s infinite;
+            box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3);
+        }
+
+        .recording-icon.paused {
+            background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+            animation: none;
+            box-shadow: 0 2px 8px rgba(108, 117, 125, 0.3);
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.9; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .recording-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .recording-text {
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+            line-height: 1.2;
+        }
+
+        .recording-time {
+            font-size: 12px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            min-width: 60px;
+            justify-content: center;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        /* 问卷内容区域 */
+        .questionnaire-content {
+            padding: 20px;
+            padding-bottom: 140px; /* 为底部进度条和录音控制栏留出空间 */
+            flex: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch; /* iOS平滑滚动 */
+        }
+
+        /* 滚动指示器 */
+        .scroll-indicator {
+            position: fixed;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 4px;
+            height: 100px;
+            background: rgba(0,0,0,0.1);
+            border-radius: 2px;
+            z-index: 100;
+        }
+
+        .scroll-thumb {
+            width: 100%;
+            background: #4facfe;
+            border-radius: 2px;
+            transition: height 0.3s ease;
+        }
+
+        /* 滚动提示 */
+        .scroll-hint {
+            position: fixed;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            z-index: 100;
+            animation: fadeInOut 3s ease-in-out;
+        }
+
+        @keyframes fadeInOut {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        .questionnaire-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 25px;
+            text-align: center;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e1e5e9;
+        }
+
+        .question-group {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border-left: 4px solid #4facfe;
+        }
+
+        .question-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .question-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .option-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 15px;
+            background: white;
+            border-radius: 8px;
+            border: 2px solid #e1e5e9;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .option-item:hover {
+            border-color: #4facfe;
+            background: #f0f8ff;
+        }
+
+        .option-item.selected {
+            border-color: #4facfe;
+            background: #e3f2fd;
+        }
+
+        .option-radio {
+            width: 18px;
+            height: 18px;
+            border: 2px solid #ddd;
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .option-radio.checked::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px;
+            height: 8px;
+            background: #4facfe;
+            border-radius: 50%;
+        }
+
+        .option-text {
+            flex: 1;
+            font-size: 14px;
+            color: #333;
+        }
+
+        .ai-filling-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            padding: 8px 12px;
+            background: #e8f5e8;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #28a745;
+            animation: slideIn 0.5s ease;
+        }
+
+        .ai-indicator-dot {
+            width: 8px;
+            height: 8px;
+            background: #28a745;
+            border-radius: 50%;
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* AI填写时的特殊样式 */
+        .question-group.ai-filling {
+            border-left-color: #28a745;
+            background: #f8fff8;
+        }
+
+        .option-item.ai-selected {
+            border-color: #28a745;
+            background: #e8f5e8;
+        }
+
+        .text-input.ai-filled {
+            background: #e8f5e8;
+            border-color: #28a745;
+        }
+
+        .text-input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            min-height: 80px;
+            resize: vertical;
+            overflow-y: auto;
+            line-height: 1.6;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            box-sizing: border-box;
+        }
+
+        .text-input:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.1);
+        }
+
+        .text-input.ai-filled {
+            background: #e8f5e8 !important;
+            border-color: #28a745 !important;
+            min-height: 120px !important;
+            max-height: 300px !important;
+            overflow-y: auto !important;
+            white-space: pre-wrap !important;
+            word-break: break-word !important;
+            word-wrap: break-word !important;
+            line-height: 1.6 !important;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+            cursor: text !important;
+        }
+        
+        .text-input.ai-filled:focus {
+            background: #ffffff !important;
+            border-color: #4facfe !important;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.1) !important;
+        }
+        
+        /* 保存按钮区域样式 */
+        .save-section {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border: 2px dashed #dee2e6;
+            text-align: center;
+        }
+        
+        .save-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .save-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .save-btn:active {
+            transform: translateY(0);
+        }
+        
+        .save-icon {
+            font-size: 18px;
+        }
+        
+        .save-hint {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #6c757d;
+            font-style: italic;
+        }
+        
+        /* 底部固定进度条样式 */
+        .bottom-progress-section {
+            position: fixed;
+            bottom: 80px; /* 录音控制区域的高度 */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 375px;
+            background: #ffffff;
+            padding: 12px 20px 8px 20px;
+            border-top: 1px solid #e1e5e9;
+            z-index: 999;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .bottom-progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e1e5e9;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        
+        .bottom-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+            border-radius: 3px;
+            transition: width 0.8s ease-in-out;
+            width: 0%;
+        }
+        
+        .bottom-progress-text {
+            text-align: center;
+            font-size: 11px;
+            color: #6c757d;
+            margin-top: 4px;
+            font-weight: 500;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e1e5e9;
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .app-container {
+                border-radius: 15px;
+            }
+            
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+            
+            .recording-controls {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .control-buttons {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 头部患者信息 -->
+        <div class="header">
+            <div class="patient-info">
+                <h1 id="patientName">张三</h1>
+                <div class="patient-details">
+                    <span id="patientAge">58岁</span> · <span id="patientGender">男</span>
+                </div>
+            </div>
+            <button class="back-btn" onclick="goBack()">← 返回首页</button>
+        </div>
+
+
+        <!-- 问卷内容 -->
+        <div class="questionnaire-content" id="questionnaireContent">
+            <div class="questionnaire-title" id="questionnaireTitle">健康评估问卷</div>
+            
+            <!-- 滚动指示器 -->
+            <div class="scroll-indicator">
+                <div class="scroll-thumb" id="scrollThumb"></div>
+            </div>
+            
+            <!-- 滚动提示 -->
+            <div class="scroll-hint" id="scrollHint">上下滑动查看更多问题</div>
+            
+            <!-- 进度条 -->
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+
+            <!-- 问题1 -->
+            <div class="question-group">
+                <div class="question-title">1. 您目前的整体健康状况如何？</div>
+                <div class="question-options">
+                    <div class="option-item selected">
+                        <div class="option-radio checked"></div>
+                        <div class="option-text">很好</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">一般</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">较差</div>
+                    </div>
+                </div>
+                <div class="ai-filling-indicator">
+                    <div class="ai-indicator-dot"></div>
+                    <span>AI正在根据对话内容自动填写...</span>
+                </div>
+            </div>
+
+            <!-- 问题2 -->
+            <div class="question-group">
+                <div class="question-title">2. 您是否有慢性疾病？</div>
+                <div class="question-options">
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">有</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">没有</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">不确定</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 问题3 -->
+            <div class="question-group">
+                <div class="question-title">3. 您最近是否有身体不适的症状？</div>
+                <div class="question-options">
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">头痛</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">胸闷</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">乏力</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">无不适</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 问题4 -->
+            <div class="question-group">
+                <div class="question-title">4. 请描述您最近的睡眠情况</div>
+                <textarea class="text-input" placeholder="AI将根据对话内容自动填写..." readonly></textarea>
+                <div class="ai-filling-indicator">
+                    <div class="ai-indicator-dot"></div>
+                    <span>AI正在分析对话内容...</span>
+                </div>
+            </div>
+
+            <!-- 问题5 -->
+            <div class="question-group">
+                <div class="question-title">5. 您目前的用药情况</div>
+                <textarea class="text-input" placeholder="AI将根据对话内容自动填写..." readonly></textarea>
+            </div>
+
+            <!-- 问题6 -->
+            <div class="question-group">
+                <div class="question-title">6. 请详细描述您最近的睡眠情况</div>
+                <textarea class="text-input" placeholder="AI正在根据对话内容自动记录您的睡眠描述..." readonly></textarea>
+                <div class="ai-filling-indicator">
+                    <div class="ai-indicator-dot"></div>
+                    <span>AI正在分析您的睡眠描述...</span>
+                </div>
+            </div>
+
+            <!-- 问题7 -->
+            <div class="question-group">
+                <div class="question-title">7. 您目前的运动情况如何？</div>
+                <div class="question-options">
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">每天运动</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">每周3-4次</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">偶尔运动</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">很少运动</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 问题8 -->
+            <div class="question-group">
+                <div class="question-title">8. 请描述您的工作压力来源和应对方式</div>
+                <textarea class="text-input" placeholder="AI正在记录您关于工作压力的详细描述..." readonly></textarea>
+                <div class="ai-filling-indicator">
+                    <div class="ai-indicator-dot"></div>
+                    <span>AI正在分析您的工作压力情况...</span>
+                </div>
+            </div>
+
+            <!-- 问题9 -->
+            <div class="question-group">
+                <div class="question-title">9. 您是否有家族遗传病史？</div>
+                <div class="question-options">
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">有高血压家族史</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">有糖尿病家族史</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">有心脏病家族史</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">无家族遗传病史</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 问题10 -->
+            <div class="question-group">
+                <div class="question-title">10. 请详细描述您最近的饮食习惯和偏好</div>
+                <textarea class="text-input" placeholder="AI正在记录您的饮食习惯详细描述..." readonly></textarea>
+                <div class="ai-filling-indicator">
+                    <div class="ai-indicator-dot"></div>
+                    <span>AI正在分析您的饮食习惯...</span>
+                </div>
+            </div>
+
+            <!-- 问题11 -->
+            <div class="question-group">
+                <div class="question-title">11. 您最近的情绪状态如何？</div>
+                <div class="question-options">
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">情绪稳定</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">偶尔焦虑</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">经常烦躁</div>
+                    </div>
+                    <div class="option-item">
+                        <div class="option-radio"></div>
+                        <div class="option-text">情绪低落</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 问题12 -->
+            <div class="question-group">
+                <div class="question-title">12. 请描述您对本次健康评估的具体期望和关注点</div>
+                <textarea class="text-input" placeholder="AI正在记录您对健康评估的期望和关注点..." readonly></textarea>
+                <div class="ai-filling-indicator">
+                    <div class="ai-indicator-dot"></div>
+                    <span>AI正在分析您的期望和关注点...</span>
+                </div>
+            </div>
+            
+            <!-- 保存按钮区域 -->
+            <div class="save-section">
+                <button class="save-btn" id="saveBtn" onclick="saveQuestionnaire()">
+                    <span class="save-icon">💾</span>
+                    <span class="save-text">保存问卷</span>
+                </button>
+                <div class="save-hint">您可以编辑AI填写的内容，然后保存问卷</div>
+            </div>
+        </div>
+
+        <!-- 底部固定进度条 -->
+        <div class="bottom-progress-section">
+            <div class="bottom-progress-bar">
+                <div class="bottom-progress-fill" id="bottomProgressFill" style="width: 0%"></div>
+            </div>
+            <div class="bottom-progress-text" id="bottomProgressText">问卷进度: 0%</div>
+        </div>
+
+        <!-- 录音控制区域移至底部 -->
+        <div class="recording-controls">
+            <div class="recording-status">
+                <div class="recording-icon" id="recordingIcon">🤖</div>
+                <div class="recording-info">
+                    <div class="recording-text" id="recordingText">AI录音填写中...</div>
+                    <div class="recording-time" id="recordingTime">00:00</div>
+                </div>
+            </div>
+            <div class="control-buttons">
+                <button class="btn btn-secondary" id="pauseBtn" onclick="toggleRecording()">
+                    ⏸️ 暂停
+                </button>
+                <button class="btn btn-success" id="completeBtn" onclick="completeInterview()">
+                    ✅ 完成
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isRecording = true;
+        let recordingTime = 0;
+        let recordingInterval;
+
+        // 模拟数据库 - 患者信息（与首页保持一致）
+        const patientDatabase = {
+            '张三': {
+                name: '张三',
+                age: 58,
+                gender: '男',
+                history: [
+                    { id: 'zhang-san-1', date: '2025.10.22', title: '康复效果评估', template: 'rehabilitation' },
+                    { id: 'zhang-san-2', date: '2025.9.15', title: '健康评估', template: 'health' },
+                    { id: 'zhang-san-3', date: '2025.8.10', title: '健康评估', template: 'health' },
+                    { id: 'zhang-san-4', date: '2025.7.5', title: '症状评估', template: 'symptom' }
+                ]
+            },
+            '李四': {
+                name: '李四',
+                age: 45,
+                gender: '女',
+                history: [
+                    { id: 'li-si-1', date: '2025.10.20', title: '用药情况调查', template: 'medication' },
+                    { id: 'li-si-2', date: '2025.9.12', title: '健康评估', template: 'health' }
+                ]
+            }
+        };
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 从URL参数获取患者信息
+            const urlParams = new URLSearchParams(window.location.search);
+            const patientName = urlParams.get('patient') || '张三';
+            const template = urlParams.get('template') || 'health';
+            
+            // 设置患者信息（从数据库获取完整信息）
+            const patient = patientDatabase[patientName] || patientDatabase['张三'];
+            document.getElementById('patientName').textContent = patient.name;
+            document.getElementById('patientAge').textContent = patient.age + '岁';
+            document.getElementById('patientGender').textContent = patient.gender;
+            
+            // 设置问卷标题
+            const templateNames = {
+                'health': '健康评估问卷',
+                'rehabilitation': '康复效果评估',
+                'symptom': '症状评估问卷',
+                'medication': '用药情况调查',
+                'custom': '自定义问卷'
+            };
+            document.getElementById('questionnaireTitle').textContent = templateNames[template] || '健康评估问卷';
+            
+            // 初始化底部进度条为0
+            updateProgress();
+            
+            // 开始录音计时
+            startRecordingTimer();
+            
+            // 模拟AI自动填写
+            simulateAIFilling();
+            
+            // 初始化滚动功能
+            initScrollIndicator();
+            
+            // 3秒后隐藏滚动提示
+            setTimeout(() => {
+                document.getElementById('scrollHint').style.display = 'none';
+            }, 3000);
+        });
+
+        // 开始录音计时
+        function startRecordingTimer() {
+            recordingInterval = setInterval(() => {
+                recordingTime++;
+                const minutes = Math.floor(recordingTime / 60);
+                const seconds = recordingTime % 60;
+                document.getElementById('recordingTime').textContent = 
+                    `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }, 1000);
+        }
+
+        // 切换录音状态
+        function toggleRecording() {
+            isRecording = !isRecording;
+            const icon = document.getElementById('recordingIcon');
+            const text = document.getElementById('recordingText');
+            const btn = document.getElementById('pauseBtn');
+            
+            if (isRecording) {
+                icon.classList.remove('paused');
+                text.textContent = 'AI录音填写中...';
+                btn.innerHTML = '⏸️ 暂停';
+                startRecordingTimer();
+            } else {
+                icon.classList.add('paused');
+                text.textContent = 'AI已暂停';
+                btn.innerHTML = '▶️ 继续';
+                clearInterval(recordingInterval);
+            }
+        }
+
+        // 完成访谈
+        function completeInterview() {
+            if (confirm('确定要完成访谈吗？问卷将自动保存。')) {
+                clearInterval(recordingInterval);
+                alert('访谈已完成！问卷已自动保存。');
+                // 这里可以跳转回首页或显示结果页面
+                window.location.href = 'index.html';
+            }
+        }
+
+        // 返回首页
+        function goBack() {
+            if (confirm('确定要返回首页吗？当前录音将停止。')) {
+                clearInterval(recordingInterval);
+                window.location.href = 'index.html';
+            }
+        }
+        
+        // 保存问卷
+        function saveQuestionnaire() {
+            // 收集所有问卷数据
+            const questionnaireData = {
+                patientName: document.getElementById('patientName').textContent,
+                patientAge: document.getElementById('patientAge').textContent,
+                patientGender: document.getElementById('patientGender').textContent,
+                template: new URLSearchParams(window.location.search).get('template'),
+                timestamp: new Date().toISOString(),
+                answers: []
+            };
+            
+            // 收集选择题答案
+            const questionGroups = document.querySelectorAll('.question-group');
+            questionGroups.forEach((group, index) => {
+                const questionTitle = group.querySelector('.question-title');
+                const selectedOption = group.querySelector('.option-item.selected');
+                const textInput = group.querySelector('textarea');
+                
+                if (questionTitle) {
+                    const questionData = {
+                        questionNumber: index + 1,
+                        question: questionTitle.textContent,
+                        answer: ''
+                    };
+                    
+                    if (selectedOption) {
+                        questionData.answer = selectedOption.querySelector('.option-text').textContent;
+                        questionData.type = 'choice';
+                    } else if (textInput && textInput.value.trim()) {
+                        questionData.answer = textInput.value.trim();
+                        questionData.type = 'text';
+                    }
+                    
+                    if (questionData.answer) {
+                        questionnaireData.answers.push(questionData);
+                    }
+                }
+            });
+            
+            // 保存到本地存储
+            const savedQuestionnaires = JSON.parse(localStorage.getItem('savedQuestionnaires') || '[]');
+            savedQuestionnaires.push(questionnaireData);
+            localStorage.setItem('savedQuestionnaires', JSON.stringify(savedQuestionnaires));
+            
+            // 显示保存成功提示
+            const saveToast = document.createElement('div');
+            saveToast.style.cssText = `
+                position: fixed;
+                top: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: #28a745;
+                color: white;
+                padding: 12px 24px;
+                border-radius: 25px;
+                font-size: 14px;
+                font-weight: 600;
+                z-index: 1000;
+                animation: fadeInOut 3s ease-in-out;
+                box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+            `;
+            saveToast.textContent = '✅ 问卷保存成功！';
+            document.body.appendChild(saveToast);
+            
+            setTimeout(() => {
+                if (document.body.contains(saveToast)) {
+                    document.body.removeChild(saveToast);
+                }
+            }, 3000);
+            
+            console.log('问卷已保存:', questionnaireData);
+        }
+
+        // 模拟AI自动填写
+        function simulateAIFilling() {
+            const questions = [
+                {
+                    type: 'choice',
+                    selector: '.question-group:nth-child(5) .option-item:nth-child(1)',
+                    text: '很好',
+                    questionText: '您目前的整体健康状况如何？'
+                },
+                {
+                    type: 'choice', 
+                    selector: '.question-group:nth-child(6) .option-item:nth-child(2)',
+                    text: '没有',
+                    questionText: '您是否有慢性疾病？'
+                },
+                {
+                    type: 'choice',
+                    selector: '.question-group:nth-child(7) .option-item:nth-child(4)',
+                    text: '无不适',
+                    questionText: '您最近是否有身体不适的症状？'
+                },
+                {
+                    type: 'text',
+                    selector: '.question-group:nth-child(8) textarea',
+                    text: '患者详细描述：\n\n最近睡眠质量整体不错，每晚大约能睡7-8小时。\n\n入睡时间一般在晚上11点左右，早上7点左右自然醒来。\n\n偶尔会有轻微失眠，特别是在工作压力大的时候，但整体睡眠比较规律。\n\n睡眠深度还可以，很少做噩梦，早上醒来精神状况良好。'
+                },
+                {
+                    type: 'text',
+                    selector: '.question-group:nth-child(9) textarea',
+                    text: '患者详细描述：\n\n目前没有长期用药，偶尔会吃一些维生素C和钙片来补充营养。\n\n之前有轻微的胃痛，医生建议吃一些胃药，现在已经好了。\n\n平时会喝一些中药茶来调理身体，比如枸杞茶和菊花茶。\n\n整体用药情况比较健康，没有依赖性问题。'
+                },
+                {
+                    type: 'text',
+                    selector: '.question-group:nth-child(10) textarea',
+                    text: '患者详细描述：\n\n最近睡眠质量整体不错，每晚大约能睡7-8小时。\n\n入睡时间一般在晚上11点左右，早上7点左右自然醒来。\n\n偶尔会有轻微失眠，特别是在工作压力大的时候，但整体睡眠比较规律。\n\n睡眠深度还可以，很少做噩梦，早上醒来精神状况良好。'
+                },
+                {
+                    type: 'choice',
+                    selector: '.question-group:nth-child(11) .option-item:nth-child(2)',
+                    text: '每周3-4次',
+                    questionText: '您目前的运动情况如何？'
+                },
+                {
+                    type: 'text',
+                    selector: '.question-group:nth-child(12) textarea',
+                    text: '患者详细描述：\n\n工作压力主要来自项目截止日期和客户需求变化。\n\n每天工作时间大约10小时，通过听轻音乐、散步和周末与朋友聚会来缓解压力。\n\n最近学会了冥想，每天睡前会做10分钟的深呼吸练习。\n\n压力大的时候会去健身房跑步，运动后心情会好很多。\n\n整体压力管理比较有效。'
+                },
+                {
+                    type: 'choice',
+                    selector: '.question-group:nth-child(13) .option-item:nth-child(4)',
+                    text: '无家族遗传病史',
+                    questionText: '您是否有家族遗传病史？'
+                },
+                {
+                    type: 'text',
+                    selector: '.question-group:nth-child(14) textarea',
+                    text: '患者详细描述：\n\n平时饮食比较规律，一日三餐按时吃。\n\n早餐通常是牛奶、鸡蛋和全麦面包，午餐以清淡为主，喜欢吃蔬菜、瘦肉和鱼类，晚餐相对简单。\n\n蔬菜水果摄入较多，每天至少吃3种不同的蔬菜和2种水果。\n\n偶尔会吃一些零食，但会控制量。很少吃油炸食品，喜欢蒸煮的烹饪方式。\n\n整体饮食习惯比较健康。'
+                },
+                {
+                    type: 'choice',
+                    selector: '.question-group:nth-child(15) .option-item:nth-child(1)',
+                    text: '情绪稳定',
+                    questionText: '您最近的情绪状态如何？'
+                },
+                {
+                    type: 'text',
+                    selector: '.question-group:nth-child(16) textarea',
+                    text: '患者详细描述：\n\n希望通过这次健康评估全面了解自己的身体状况。\n\n特别关注心血管健康、睡眠质量和消化系统功能。\n\n最近感觉偶尔会有轻微的心悸，想了解是否与工作压力有关。\n\n同时希望得到专业的健康建议，包括饮食调理、运动计划和压力管理方法。\n\n希望能够建立长期的健康档案，定期进行健康监测。\n\n对健康管理有很高的期望和关注度。'
+                }
+            ];
+
+            // 20秒内完成所有问题，每1.5秒填写一个问题
+            questions.forEach((question, index) => {
+                setTimeout(() => {
+                    fillQuestion(question, index + 1);
+                    
+                    // 如果是最后一个问题，确保进度条达到100%
+                    if (index === questions.length - 1) {
+                        setTimeout(() => {
+                            updateProgress();
+                            console.log('所有问题填写完成，进度条已更新到100%');
+                            
+                            // 显示完成提示
+                            const completionToast = document.createElement('div');
+                            completionToast.style.cssText = `
+                                position: fixed;
+                                top: 20px;
+                                left: 50%;
+                                transform: translateX(-50%);
+                                background: #28a745;
+                                color: white;
+                                padding: 12px 24px;
+                                border-radius: 25px;
+                                font-size: 14px;
+                                font-weight: 600;
+                                z-index: 1000;
+                                animation: fadeInOut 3s ease-in-out;
+                                box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+                            `;
+                            completionToast.textContent = '🎉 所有问题已填写完成！问卷进度100%';
+                            document.body.appendChild(completionToast);
+                            
+                            setTimeout(() => {
+                                if (document.body.contains(completionToast)) {
+                                    document.body.removeChild(completionToast);
+                                }
+                            }, 3000);
+                        }, 500);
+                    }
+                }, (index + 1) * 1500); // 每1.5秒填写一个问题，总共18秒
+            });
+        }
+
+        // 填写单个问题
+        function fillQuestion(question, questionNumber) {
+            const element = document.querySelector(question.selector);
+            console.log(`问题${questionNumber}: 选择器 ${question.selector}, 找到元素:`, element);
+            if (!element) {
+                console.log(`问题${questionNumber}: 未找到元素，选择器: ${question.selector}`);
+                return;
+            }
+
+            const questionGroup = element.closest('.question-group');
+            
+            // 添加AI填写状态
+            questionGroup.classList.add('ai-filling');
+
+            // 添加填写动画效果
+            element.style.transition = 'all 0.5s ease';
+            element.style.transform = 'scale(1.02)';
+            element.style.boxShadow = '0 0 10px rgba(79, 172, 254, 0.3)';
+
+            if (question.type === 'choice') {
+                // 选择题：选中选项
+                element.classList.add('selected', 'ai-selected');
+                element.querySelector('.option-radio').classList.add('checked');
+                
+                // 添加AI填写指示器
+                const aiIndicator = document.createElement('div');
+                aiIndicator.className = 'ai-filling-indicator';
+                aiIndicator.innerHTML = `
+                    <div class="ai-indicator-dot"></div>
+                    <span>AI已选择：${question.text}</span>
+                `;
+                questionGroup.appendChild(aiIndicator);
+                
+            } else if (question.type === 'text') {
+                // 问答题：填写文本
+                element.value = question.text;
+                element.classList.add('ai-filled');
+                
+                // 确保元素保持可编辑状态
+                element.readOnly = false;
+                element.disabled = false;
+                
+                // 强制设置样式确保文本完整显示和自动换行
+                element.style.setProperty('white-space', 'pre-wrap', 'important');
+                element.style.setProperty('word-break', 'break-word', 'important');
+                element.style.setProperty('word-wrap', 'break-word', 'important');
+                element.style.setProperty('overflow-y', 'auto', 'important');
+                element.style.setProperty('height', 'auto', 'important');
+                
+                // 计算并设置合适的高度
+                setTimeout(() => {
+                    const scrollHeight = element.scrollHeight;
+                    const minHeight = Math.max(120, scrollHeight);
+                    element.style.setProperty('height', minHeight + 'px', 'important');
+                    element.style.setProperty('max-height', '300px', 'important');
+                }, 50);
+                
+                // 添加AI填写指示器
+                const aiIndicator = document.createElement('div');
+                aiIndicator.className = 'ai-filling-indicator';
+                aiIndicator.innerHTML = `
+                    <div class="ai-indicator-dot"></div>
+                    <span>AI已填写详细内容 (${question.text.length}字)</span>
+                `;
+                questionGroup.appendChild(aiIndicator);
+                
+                // 确保文本完全可见
+                setTimeout(() => {
+                    element.scrollTop = 0;
+                }, 100);
+            }
+
+            // 恢复样式
+            setTimeout(() => {
+                element.style.transform = 'scale(1)';
+                element.style.boxShadow = 'none';
+            }, 1000);
+
+            // 更新进度条
+            updateProgress();
+            
+            // 滚动到当前问题
+            setTimeout(() => {
+                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 500);
+
+            // 显示填写完成提示
+            setTimeout(() => {
+                const completionToast = document.createElement('div');
+                completionToast.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    background: #28a745;
+                    color: white;
+                    padding: 8px 16px;
+                    border-radius: 20px;
+                    font-size: 12px;
+                    z-index: 1000;
+                    animation: fadeInOut 2s ease-in-out;
+                `;
+                completionToast.textContent = `问题 ${questionNumber} 已填写完成`;
+                document.body.appendChild(completionToast);
+                
+                setTimeout(() => {
+                    document.body.removeChild(completionToast);
+                }, 2000);
+            }, 1000);
+        }
+
+        // 选项点击事件
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.option-item')) {
+                const optionItem = e.target.closest('.option-item');
+                const questionGroup = optionItem.closest('.question-group');
+                
+                // 清除同组其他选项的选中状态
+                questionGroup.querySelectorAll('.option-item').forEach(item => {
+                    item.classList.remove('selected');
+                    item.querySelector('.option-radio').classList.remove('checked');
+                });
+                
+                // 设置当前选项为选中状态
+                optionItem.classList.add('selected');
+                optionItem.querySelector('.option-radio').classList.add('checked');
+                
+                // 更新进度条
+                updateProgress();
+            }
+        });
+
+        // 更新进度条
+        function updateProgress() {
+            const totalQuestions = document.querySelectorAll('.question-group').length;
+            let answeredQuestions = 0;
+            
+            // 计算选择题的进度
+            const selectedOptions = document.querySelectorAll('.question-group .option-item.selected');
+            answeredQuestions += selectedOptions.length;
+            
+            // 计算问答题的进度
+            const textInputs = document.querySelectorAll('.question-group textarea');
+            textInputs.forEach(input => {
+                if (input.value.trim() !== '') {
+                    answeredQuestions++;
+                }
+            });
+            
+            const progress = Math.min(100, (answeredQuestions / totalQuestions) * 100);
+            
+            // 更新原有进度条
+            const progressFill = document.getElementById('progressFill');
+            if (progressFill) {
+                progressFill.style.width = progress + '%';
+            }
+            
+            // 更新底部固定进度条
+            const bottomProgressFill = document.getElementById('bottomProgressFill');
+            const bottomProgressText = document.getElementById('bottomProgressText');
+            if (bottomProgressFill) {
+                bottomProgressFill.style.width = progress + '%';
+            }
+            if (bottomProgressText) {
+                bottomProgressText.textContent = `问卷进度: ${Math.round(progress)}%`;
+            }
+            
+            console.log(`进度更新: ${answeredQuestions}/${totalQuestions} = ${progress.toFixed(1)}%`);
+        }
+
+        // 初始化滚动指示器
+        function initScrollIndicator() {
+            const content = document.getElementById('questionnaireContent');
+            const scrollThumb = document.getElementById('scrollThumb');
+            
+            function updateScrollIndicator() {
+                const scrollTop = content.scrollTop;
+                const scrollHeight = content.scrollHeight - content.clientHeight;
+                const scrollPercentage = (scrollTop / scrollHeight) * 100;
+                
+                // 更新滚动条位置
+                scrollThumb.style.height = Math.max(20, (content.clientHeight / content.scrollHeight) * 100) + '%';
+                scrollThumb.style.transform = `translateY(${scrollPercentage}%)`;
+            }
+            
+            // 监听滚动事件
+            content.addEventListener('scroll', updateScrollIndicator);
+            
+            // 初始更新
+            updateScrollIndicator();
+        }
+    </script>
+</body>
+</html>
